@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { Pencil, Trash2, Check } from 'lucide-react';
+import { Pencil, Trash2, Check, X } from 'lucide-react';
 import api from '../../services/api';
 import { CATEGORY_COLORS } from '../../constants/categoryColors';
 import {
+    ModalOverlay,
+    ModalContent,
+    CloseButton,
     Wrapper,
     Header,
     Title,
@@ -31,7 +34,7 @@ import {
     Empty,
 } from './styles';
 
-const CategoryManager = ({ userId, refreshKey, onCategoriesChange }) => {
+const CategoryManager = ({ userId, refreshKey, onCategoriesChange, onClose }) => {
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
     const [editingId, setEditingId] = useState(null);
@@ -85,7 +88,7 @@ const CategoryManager = ({ userId, refreshKey, onCategoriesChange }) => {
             setCategories((prev) => prev.map((c) => (c.id === data.id ? data : c)));
             setEditingId(null);
             toast.success('Categoria atualizada.');
-            onCategoriesChange?.();
+            if (onCategoriesChange) onCategoriesChange();
         } catch (err) {
             const msg = err.response?.data?.error;
             toast.error(typeof msg === 'string' ? msg : 'Erro ao atualizar categoria.');
@@ -101,7 +104,7 @@ const CategoryManager = ({ userId, refreshKey, onCategoriesChange }) => {
             setCategories((prev) => prev.filter((c) => c.id !== cat.id));
             if (editingId === cat.id) setEditingId(null);
             toast.success('Categoria excluída.');
-            onCategoriesChange?.();
+            if (onCategoriesChange) onCategoriesChange();
         } catch (err) {
             const msg = err.response?.data?.error;
             toast.error(typeof msg === 'string' ? msg : 'Erro ao excluir categoria.');
@@ -109,124 +112,133 @@ const CategoryManager = ({ userId, refreshKey, onCategoriesChange }) => {
     };
 
     return (
-        <Wrapper aria-labelledby="category-manager-title">
-            <Header>
-                <Title id="category-manager-title">Gerenciar categorias</Title>
-                <Subtitle>
-                    Edite nome, tipo ou cor, ou exclua categorias que não use mais (desde que não
-                    tenham transações vinculadas).
-                </Subtitle>
-            </Header>
+        <ModalOverlay onClick={onClose}>
+            <ModalContent onClick={e => e.stopPropagation()}>
+                
+                <CloseButton type="button" onClick={onClose} aria-label="Fechar janela">
+                    <X size={20} />
+                </CloseButton>
 
-            {loading ? (
-                <Empty>Carregando…</Empty>
-            ) : categories.length === 0 ? (
-                <Empty>Nenhuma categoria ainda. Crie a primeira no formulário ao lado.</Empty>
-            ) : (
-                <List>
-                    {categories.map((cat) => (
-                        <Row key={cat.id}>
-                            <RowMain>
-                                <ColorDot $color={cat.hex_color} title={cat.hex_color || ''} />
-                                <Name>{cat.name}</Name>
-                                <TypeBadge $income={cat.type === 'income'}>
-                                    {cat.type === 'income' ? 'Entrada' : 'Saída'}
-                                </TypeBadge>
-                            </RowMain>
-                            <Actions>
-                                <IconBtn
-                                    type="button"
-                                    title="Editar"
-                                    aria-label={`Editar ${cat.name}`}
-                                    onClick={() => startEdit(cat)}
-                                    disabled={saving}
-                                >
-                                    <Pencil size={16} />
-                                </IconBtn>
-                                <IconBtn
-                                    type="button"
-                                    title="Excluir"
-                                    aria-label={`Excluir ${cat.name}`}
-                                    onClick={() => remove(cat)}
-                                    disabled={saving}
-                                >
-                                    <Trash2 size={16} />
-                                </IconBtn>
-                            </Actions>
+                <Wrapper aria-labelledby="category-manager-title">
+                    <Header>
+                        <Title id="category-manager-title">Gerenciar categorias</Title>
+                        <Subtitle>
+                            Edite nome, tipo ou cor, ou exclua categorias que não use mais (desde que não
+                            tenham transações vinculadas).
+                        </Subtitle>
+                    </Header>
 
-                            {editingId === cat.id && (
-                                <EditPanel>
-                                    <EditRow>
-                                        <Field>
-                                            <Label htmlFor={`edit-cat-name-${cat.id}`}>Nome</Label>
-                                            <TextInput
-                                                id={`edit-cat-name-${cat.id}`}
-                                                value={editName}
-                                                onChange={(e) => setEditName(e.target.value)}
-                                            />
-                                        </Field>
-                                        <Field>
-                                            <Label as="span">Tipo</Label>
-                                            <TypeToggle>
-                                                <TypeButton
-                                                    type="button"
-                                                    $active={editType === 'expense'}
-                                                    onClick={() => setEditType('expense')}
-                                                >
-                                                    Saída
-                                                </TypeButton>
-                                                <TypeButton
-                                                    type="button"
-                                                    $active={editType === 'income'}
-                                                    onClick={() => setEditType('income')}
-                                                >
-                                                    Entrada
-                                                </TypeButton>
-                                            </TypeToggle>
-                                        </Field>
-                                    </EditRow>
-                                    <Field>
-                                        <Label as="span">Cor</Label>
-                                        <ColorGrid>
-                                            {CATEGORY_COLORS.map((c) => (
-                                                <ColorOption
-                                                    key={c}
-                                                    type="button"
-                                                    $color={c}
-                                                    $selected={editColor === c}
-                                                    onClick={() => setEditColor(c)}
-                                                    title={c}
-                                                    aria-label={`Cor ${c}`}
-                                                >
-                                                    {editColor === c && (
-                                                        <Check
-                                                            size={14}
-                                                            color="#fff"
-                                                            strokeWidth={3}
-                                                            style={{
-                                                                filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.5))',
-                                                            }}
-                                                        />
-                                                    )}
-                                                </ColorOption>
-                                            ))}
-                                        </ColorGrid>
-                                    </Field>
-                                    <EditActions>
-                                        <SaveBtn type="button" onClick={saveEdit} disabled={saving}>
-                                            {saving ? 'Salvando…' : 'Salvar alterações'}
-                                        </SaveBtn>
-                                        <CancelBtn type="button" onClick={cancelEdit} disabled={saving}>
-                                            Cancelar
-                                        </CancelBtn>
-                                    </EditActions>
-                                </EditPanel>
-                            )}
-                        </Row>
-                    ))}
-                </List>
-            )}
-        </Wrapper>
+                    {loading ? (
+                        <Empty>A carregar…</Empty>
+                    ) : categories.length === 0 ? (
+                        <Empty>Nenhuma categoria ainda. Crie a primeira no formulário ao lado.</Empty>
+                    ) : (
+                        <List>
+                            {categories.map((cat) => (
+                                <Row key={cat.id}>
+                                    <RowMain>
+                                        <ColorDot $color={cat.hex_color} title={cat.hex_color || ''} />
+                                        <Name>{cat.name}</Name>
+                                        <TypeBadge $income={cat.type === 'income'}>
+                                            {cat.type === 'income' ? 'Entrada' : 'Saída'}
+                                        </TypeBadge>
+                                    </RowMain>
+                                    <Actions>
+                                        <IconBtn
+                                            type="button"
+                                            title="Editar"
+                                            aria-label={`Editar ${cat.name}`}
+                                            onClick={() => startEdit(cat)}
+                                            disabled={saving}
+                                        >
+                                            <Pencil size={16} />
+                                        </IconBtn>
+                                        <IconBtn
+                                            type="button"
+                                            title="Excluir"
+                                            aria-label={`Excluir ${cat.name}`}
+                                            onClick={() => remove(cat)}
+                                            disabled={saving}
+                                        >
+                                            <Trash2 size={16} />
+                                        </IconBtn>
+                                    </Actions>
+
+                                    {editingId === cat.id && (
+                                        <EditPanel>
+                                            <EditRow>
+                                                <Field>
+                                                    <Label htmlFor={`edit-cat-name-${cat.id}`}>Nome</Label>
+                                                    <TextInput
+                                                        id={`edit-cat-name-${cat.id}`}
+                                                        value={editName}
+                                                        onChange={(e) => setEditName(e.target.value)}
+                                                    />
+                                                </Field>
+                                                <Field>
+                                                    <Label as="span">Tipo</Label>
+                                                    <TypeToggle>
+                                                        <TypeButton
+                                                            type="button"
+                                                            $active={editType === 'expense'}
+                                                            onClick={() => setEditType('expense')}
+                                                        >
+                                                            Saída
+                                                        </TypeButton>
+                                                        <TypeButton
+                                                            type="button"
+                                                            $active={editType === 'income'}
+                                                            onClick={() => setEditType('income')}
+                                                        >
+                                                            Entrada
+                                                        </TypeButton>
+                                                    </TypeToggle>
+                                                </Field>
+                                            </EditRow>
+                                            <Field>
+                                                <Label as="span">Cor</Label>
+                                                <ColorGrid>
+                                                    {CATEGORY_COLORS.map((c) => (
+                                                        <ColorOption
+                                                            key={c}
+                                                            type="button"
+                                                            $color={c}
+                                                            $selected={editColor === c}
+                                                            onClick={() => setEditColor(c)}
+                                                            title={c}
+                                                            aria-label={`Cor ${c}`}
+                                                        >
+                                                            {editColor === c && (
+                                                                <Check
+                                                                    size={14}
+                                                                    color="#fff"
+                                                                    strokeWidth={3}
+                                                                    style={{
+                                                                        filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.5))',
+                                                                    }}
+                                                                />
+                                                            )}
+                                                        </ColorOption>
+                                                    ))}
+                                                </ColorGrid>
+                                            </Field>
+                                            <EditActions>
+                                                <SaveBtn type="button" onClick={saveEdit} disabled={saving}>
+                                                    {saving ? 'A guardar…' : 'Guardar alterações'}
+                                                </SaveBtn>
+                                                <CancelBtn type="button" onClick={cancelEdit} disabled={saving}>
+                                                    Cancelar
+                                                </CancelBtn>
+                                            </EditActions>
+                                        </EditPanel>
+                                    )}
+                                </Row>
+                            ))}
+                        </List>
+                    )}
+                </Wrapper>
+            </ModalContent>
+        </ModalOverlay>
     );
 };
 

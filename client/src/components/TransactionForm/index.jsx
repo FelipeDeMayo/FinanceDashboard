@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { RotateCw } from 'lucide-react';
+import { RotateCw, Settings } from 'lucide-react'; 
 import api from '../../services/api';
 import {
     Container,
@@ -23,7 +23,15 @@ const firstCategoryIdForType = (type, cats) => {
     return match.length ? String(match[0].id) : '';
 };
 
-const TransactionForm = ({ userId, onSuccess, transactionToEdit, setTransactionToEdit, categoriesRefreshKey = 0 }) => {
+const TransactionForm = ({ 
+    userId, 
+    onSuccess, 
+    transactionToEdit, 
+    setTransactionToEdit, 
+    categoriesRefreshKey = 0,
+    onOpenCategoryModal,
+    onOpenCategoryManager 
+}) => {
     const [categories, setCategories] = useState([]);
     const [formData, setFormData] = useState({
         description: '',
@@ -47,7 +55,7 @@ const TransactionForm = ({ userId, onSuccess, transactionToEdit, setTransactionT
             const formatForDisplay = new Intl.NumberFormat('pt-BR', {
                 minimumFractionDigits: 2,
             }).format(transactionToEdit.amount);
-
+            // eslint-disable-next-line
             setFormData({
                 description: transactionToEdit.description,
                 amount: String(transactionToEdit.amount),
@@ -234,8 +242,30 @@ const TransactionForm = ({ userId, onSuccess, transactionToEdit, setTransactionT
                         </TypeButton>
                     </TypeToggle>
                 </Field>
+                
                 <Field>
-                    <Label htmlFor="transaction-category">Categoria</Label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <Label htmlFor="transaction-category" style={{ margin: 0 }}>Categoria</Label>
+                        
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                            <button
+                                type="button"
+                                onClick={onOpenCategoryManager}
+                                title="Gerenciar Categorias"
+                                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                            >
+                                <Settings size={16} />
+                            </button>
+                            <button 
+                                type="button" 
+                                onClick={onOpenCategoryModal}
+                                style={{ background: 'none', border: 'none', color: '#3b82f6', fontSize: '0.85rem', fontWeight: '600', cursor: 'pointer' }}
+                            >
+                                + Criar Nova
+                            </button>
+                        </div>
+                    </div>
+                    
                     <Select
                         id="transaction-category"
                         name="categoryId"

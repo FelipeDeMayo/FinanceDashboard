@@ -76,11 +76,6 @@ export const deleteCategory = async (req, res) => {
 
         res.json({ message: 'Categoria excluída', id: deleted.id });
     } catch (err) {
-        if (err.code === '23503') {
-            return res.status(409).json({
-                error: 'Existem transações usando esta categoria. Edite ou exclua essas transações antes.',
-            });
-        }
         const msg = err.message || '';
         if (msg.includes('inválido') || msg.includes('ausente')) {
             return res.status(400).json({ error: msg });
